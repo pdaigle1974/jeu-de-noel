@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## État du projet
 
-Aucun code pour l'instant. `projet jeu.txt` contient la demande originale (en français). Les décisions prises depuis sont dans les sections plus bas et ont priorité sur ce fichier. Le projet n'est pas encore un dépôt git.
+Le dépôt git est en place avec une structure de départ : `index.html`, `css/` et `js/`. La configuration Firebase est dans `js/firebase-config.js`. Les valeurs de configuration web de Firebase ne sont pas secrètes et peuvent être commitées. `projet jeu.txt` contient la demande originale (en français). Les décisions prises depuis sont dans les sections plus bas et ont priorité sur ce fichier. Dépôt distant prévu : `github.com/pdaigle1974/jeu-de-noel`, publié avec GitHub Pages à l'adresse `pdaigle1974.github.io/jeu-de-noel`.
 
 Approche prévue : HTML, CSS et JavaScript simples, sans outil de compilation. Firebase est chargé par CDN. Les cartes sont dans un seul fichier de données facile à modifier. Node n'est pas installé sur la machine. Pour tester en local, lancer `python3 -m http.server`.
 
