@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Simulation du jeu</title></head>
+<body>
+<!-- Simule des centaines de parties complètes avec la logique de js/game.js (sans Firebase).
+     Ouvrir via un serveur local : python3 -m http.server, puis /tests/simulation.html -->
+<pre id="out">en cours…</pre>
+<script type="module">
+import * as G from "../js/game.js";
+import { CARDS, CARD_BY_ID } from "../js/cards.js";
+
+const errs = [];
+const log = (m) => errs.push(m);
+
+// Reproduit la sémantique d'update() multi-chemins de Firebase.
+function apply(room, u) {
+  const keys = Object.keys(u);
+  for (const a of keys) for (const b of keys) if (a !== b && b.startsWith(a + "/")) log(`conflit de chemins : ${a} / ${b}`);
+  for (const [path, val] of Object.entries(u)) {
+    const parts = path.split("/");
+    let o = room;
+    for (const p of parts.slice(0, -1)) {
+      if (o[p] == null || typeof o[p] !== "object") o[p] = {};
+      o = o[p];
+    }
+    const last = parts.at(-1);
+    if (val === null) delete o[last];
+    else o[last] = JSON.parse(JSON.stringify(val));
+  }
+}
+
+const ids = new Set();
+for (const c of CARDS) {
+  if (ids.has(c.id)) log("id en double " + c.id);
+  ids.add(c.id);
+  if (c.type === "cible" && c.rule !== "nimporte" && !c.fallback) log("carte cible sans fallback " + c.id);
+}
+
+let games = 0, turnsPlayed = 0, redraws = 0, targets = 0, fallbacks = 0;
+for (let g = 0; g < 400; g++) {
+  const n = 2 + (g % 19);
+  const rounds = 1 + (g % 5);
+  const room = { hostUid: "p0", status: "lobby", rounds, players: {} };
+  for (let i = 0; i < n; i++) room.players["p" + i] = { name: "J" + i, age: 5 + Math.floor(Math.random() * 80), score: 0 };
+  apply(room, G.startUpdates(room, 1));
+  let guard = 0, turns = 0;
+  while (room.status === "playing" && guard++ < 10000) {
+    const c = room.current;
+    if (!c) {
+      apply(room, G.drawUpdates(room, 1));
+      if (room.current?.phase === "result" && CARD_BY_ID[room.current.cardId].type === "cible") fallbacks++;
+    } else if (c.phase === "question") {
+      apply(room, G.chooseUpdates(room, Math.floor(Math.random() * 2), 1));
+    } else if (c.phase === "target") {
+      if (!c.targets.length) log("liste de cibles vide");
+      if (c.targets.includes(room.turn.uid)) log("le joueur peut se cibler lui-même");
+      targets++;
+      apply(room, G.targetUpdates(room, c.targets[Math.floor(Math.random() * c.targets.length)], 1));
+    } else if (c.redraw) {
+      redraws++;
+      apply(room, G.drawUpdates(room, 1));
+    } else {
+      for (const p of Object.values(room.players)) if (p.score < 0 || !Number.isInteger(p.score)) log("score invalide " + p.score);
+      turns++;
+      apply(room, G.nextUpdates(room, 1));
+    }
+  }
+  if (turns !== n * rounds) log(`tours joués ${turns} au lieu de ${n * rounds}`);
+  if (new Set(room.order).size !== n) log("ordre de jeu incomplet");
+  G.awards(room);
+  apply(room, G.restartUpdates(room));
+  if (room.status !== "lobby" || Object.values(room.players).some((p) => p.score !== 0 || p.stats)) log("remise à zéro incomplète");
+  games++;
+  turnsPlayed += turns;
+}
+const result = { ok: errs.length === 0, games, turnsPlayed, redraws, targets, fallbacks, cards: CARDS.length, errors: [...new Set(errs)].slice(0, 20) };
+document.getElementById("out").textContent = JSON.stringify(result);
+</script>
+</body>
+</html>

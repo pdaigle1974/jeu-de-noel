@@ -4,9 +4,29 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## État du projet
 
-Le dépôt git est en place avec une structure de départ : `index.html`, `css/` et `js/`. La configuration Firebase est dans `js/firebase-config.js`. Les valeurs de configuration web de Firebase ne sont pas secrètes et peuvent être commitées. `projet jeu.txt` contient la demande originale (en français). Les décisions prises depuis sont dans les sections plus bas et ont priorité sur ce fichier. Dépôt distant prévu : `github.com/pdaigle1974/jeu-de-noel`, publié avec GitHub Pages à l'adresse `pdaigle1974.github.io/jeu-de-noel`.
+Le prototype jouable est écrit. `projet jeu.txt` contient la demande originale (en français). Les décisions prises depuis sont dans les sections plus bas et ont priorité sur ce fichier. Dépôt distant : `github.com/pdaigle1974/jeu-de-noel`, publié avec GitHub Pages (branche `main`, racine) à l'adresse `pdaigle1974.github.io/jeu-de-noel`. Un push sur `main` met le site à jour.
 
-Approche prévue : HTML, CSS et JavaScript simples, sans outil de compilation. Firebase est chargé par CDN. Les cartes sont dans un seul fichier de données facile à modifier. Node n'est pas installé sur la machine. Pour tester en local, lancer `python3 -m http.server`.
+## Commandes
+
+- Serveur local : `python3 -m http.server 8765`, puis ouvrir `http://localhost:8765/`. Utiliser `localhost` plutôt que `127.0.0.1` : c'est le domaine autorisé dans Firebase.
+- Tester la logique du jeu (simule 400 parties complètes, sans Firebase) : ouvrir `http://localhost:8765/tests/simulation.html`. Le résultat JSON doit contenir `"ok":true`. En ligne de commande : `chromium --headless --virtual-time-budget=20000 --dump-dom http://localhost:8765/tests/simulation.html`.
+- Node n'est pas installé et il n'y a aucune étape de compilation. Chromium et Python 3 sont disponibles.
+
+## Architecture
+
+Le site est statique : HTML, CSS et modules ES chargés directement, sans compilation. Firebase (v10, chargé par CDN gstatic) fournit l'authentification anonyme et la Realtime Database.
+
+- `js/cards.js` : le paquet de cartes. C'est des données pures, et le format de chaque type est documenté en tête du fichier. Ne jamais réutiliser un `id` : les ids servent à éviter les répétitions (`used/`) et sont stockés dans l'état de la partie.
+- `js/game.js` : la logique pure, sans Firebase ni DOM. Chaque fonction `*Updates(room, ts)` retourne un objet de mises à jour **multi-chemins** relatif à `rooms/{CODE}`, appliqué tel quel par `update()`. Un même objet ne doit jamais contenir un chemin et son ancêtre (ex. `turn` et `turn/activity`) : Firebase le refuse. La simulation le vérifie.
+- `js/app.js` : l'interface et Firebase. Tout l'état de la partie vient d'un seul `onValue` sur `rooms/{CODE}`. Chaque changement reconstruit le HTML de `#app` avec des gabarits de chaînes, et le DOM n'est remplacé que si le HTML change. Les champs marqués `data-keep` conservent leur valeur. Les clics passent par délégation : `data-action` → `ACTIONS`, `data-form` → `FORMS`.
+- Paramètres d'URL : `?partie=CODE` pour rejoindre, et `&ecran=1` pour l'écran télé en lecture seule.
+- `database.rules.json` : les règles de sécurité. Elles ne sont **pas déployées automatiquement**. L'utilisateur doit les coller dans Console Firebase → Realtime Database → Règles à chaque modification.
+
+### Modèle de données et tours
+
+`rooms/{CODE}` contient : `hostUid`, `status` (`lobby` | `playing` | `done`), `rounds`, `players/{uid}` (`name`, `age`, `score`, `stats`), `order` (uids mélangés), `turn` (`index`, `uid`, `sub`, `activity`), `current` (carte en cours : `cardId`, `phase` `question` | `target` | `result`, `deltas`, `redraw`…), `used`, `log`.
+
+Ce sont les clients qui exécutent la logique. Les règles garantissent que seuls l'hôte, le joueur actif (`turn/uid`) ou son remplaçant (`turn/sub`) peuvent écrire l'état de jeu. Un joueur peut se déclarer remplaçant (`turn/sub`) seulement après 20 s d'inactivité (`turn/activity`, comparé à `now` côté serveur). Les points d'une carte vont toujours au joueur du tour, même si c'est un remplaçant qui joue. Les scores ne descendent jamais sous 0.
 
 Communiquer avec l'utilisateur en français. Les textes du jeu sont en français québécois (ex. « poutine », « rondes »).
 
