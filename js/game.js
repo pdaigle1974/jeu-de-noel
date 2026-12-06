@@ -210,6 +210,8 @@ export function rankedPlayers(room) {
   return list;
 }
 
+const cannes = (n) => `${n} canne${n > 1 ? "s" : ""}`;
+
 // Prix humoristiques de fin de partie.
 export function awards(room) {
   const ps = rankedPlayers(room);
@@ -220,13 +222,13 @@ export function awards(room) {
   };
   const out = [];
   const lucky = best("gained");
-  if (lucky) out.push({ icon: "🍀", title: "Trèfle à quatre feuilles", who: lucky.name, why: `${lucky.stats.gained} cannes gagnées en cours de partie` });
+  if (lucky) out.push({ icon: "🍀", title: "Trèfle à quatre feuilles", who: lucky.name, why: `${cannes(lucky.stats.gained)} gagnée${lucky.stats.gained > 1 ? "s" : ""} en cours de partie` });
   const unlucky = best("lost");
-  if (unlucky) out.push({ icon: "🍋", title: "Prix citron du plus malchanceux", who: unlucky.name, why: `${unlucky.stats.lost} cannes perdues en cours de route` });
+  if (unlucky) out.push({ icon: "🍋", title: "Prix citron du plus malchanceux", who: unlucky.name, why: `${cannes(unlucky.stats.lost)} perdue${unlucky.stats.lost > 1 ? "s" : ""} en cours de route` });
   const target = best("targeted");
   if (target) out.push({ icon: "🎯", title: "Cible préférée", who: target.name, why: `prise pour cible ${target.stats.targeted} fois` });
   const generous = best("given");
-  if (generous) out.push({ icon: "💝", title: "Cœur sur la main", who: generous.name, why: `${generous.stats.given} cannes offertes` });
+  if (generous) out.push({ icon: "💝", title: "Cœur sur la main", who: generous.name, why: `${cannes(generous.stats.given)} offerte${generous.stats.given > 1 ? "s" : ""}` });
   if (ps.length >= 3) {
     const last = ps[ps.length - 1];
     out.push({ icon: "🐢", title: "Lanterne rouge", who: last.name, why: "il y a toujours l'an prochain !" });
