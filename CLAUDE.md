@@ -9,7 +9,7 @@ Communiquer avec l'utilisateur en français. Les textes du jeu sont en français
 « Les cannes de Noël » est un jeu multijoueur pour le réveillon du **24 décembre 2026**. Chacun joue sur son téléphone, à tour de rôle, en pigeant des cartes qui font gagner ou perdre des cannes de Noël. `projet jeu.txt` contient la demande originale. Les décisions prises depuis sont résumées plus bas et **ont priorité** sur ce fichier. `README.md` est la documentation destinée à l'utilisateur (comment animer une partie, ajouter des cartes, etc.).
 
 - Site en ligne : https://pdaigle1974.github.io/jeu-de-noel/ (GitHub Pages, branche `main`, racine). Un push sur `main` met le site en ligne en environ 1 minute.
-- Dépôt : `github.com/pdaigle1974/jeu-de-noel`. Le remote est en HTTPS, et `git push` fonctionne avec les identifiants déjà enregistrés. Le 2026-12-06, l'utilisateur était en train de configurer `gh` : vérifier avec `gh auth status` avant de s'en servir.
+- Dépôt : `github.com/pdaigle1974/jeu-de-noel`. Le remote est en HTTPS, et `git push` fonctionne avec les identifiants déjà enregistrés. `gh` est connecté au compte `pdaigle1974`, avec les permissions `repo` et `workflow`.
 - Firebase : projet `jeu-de-noel-7a01e` (Realtime Database + authentification anonyme, forfait gratuit Spark). Les domaines autorisés sont `localhost` et `pdaigle1974.github.io`.
 
 ## Commandes
