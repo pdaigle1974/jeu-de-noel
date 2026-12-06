@@ -2,69 +2,76 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## État du projet
+Communiquer avec l'utilisateur en français. Les textes du jeu sont en français québécois et vouvoient le joueur (« Vous avez gagné… »).
 
-Le prototype jouable est écrit. `projet jeu.txt` contient la demande originale (en français). Les décisions prises depuis sont dans les sections plus bas et ont priorité sur ce fichier. Dépôt distant : `github.com/pdaigle1974/jeu-de-noel`, publié avec GitHub Pages (branche `main`, racine) à l'adresse `pdaigle1974.github.io/jeu-de-noel`. Un push sur `main` met le site à jour.
+## Le projet
+
+« Les cannes de Noël » est un jeu multijoueur pour le réveillon du **24 décembre 2026**. Chacun joue sur son téléphone, à tour de rôle, en pigeant des cartes qui font gagner ou perdre des cannes de Noël. `projet jeu.txt` contient la demande originale. Les décisions prises depuis sont résumées plus bas et **ont priorité** sur ce fichier. `README.md` est la documentation destinée à l'utilisateur (comment animer une partie, ajouter des cartes, etc.).
+
+- Site en ligne : https://pdaigle1974.github.io/jeu-de-noel/ (GitHub Pages, branche `main`, racine). Un push sur `main` met le site en ligne en environ 1 minute.
+- Dépôt : `github.com/pdaigle1974/jeu-de-noel`. Le remote est en HTTPS, et `git push` fonctionne avec les identifiants déjà enregistrés. Le 2026-12-06, l'utilisateur était en train de configurer `gh` : vérifier avec `gh auth status` avant de s'en servir.
+- Firebase : projet `jeu-de-noel-7a01e` (Realtime Database + authentification anonyme, forfait gratuit Spark). Les domaines autorisés sont `localhost` et `pdaigle1974.github.io`.
 
 ## Commandes
 
-- Serveur local : `python3 -m http.server 8765`, puis ouvrir `http://localhost:8765/`. Utiliser `localhost` plutôt que `127.0.0.1` : c'est le domaine autorisé dans Firebase.
-- Tester la logique du jeu (simule 400 parties complètes, sans Firebase) : ouvrir `http://localhost:8765/tests/simulation.html`. Le résultat JSON doit contenir `"ok":true`. En ligne de commande : `chromium --headless --virtual-time-budget=20000 --dump-dom http://localhost:8765/tests/simulation.html`.
-- Node n'est pas installé et il n'y a aucune étape de compilation. Chromium et Python 3 sont disponibles.
+Il n'y a aucune étape de compilation, et Node n'est pas installé. Chromium et Python 3 (avec `websockets`) sont disponibles.
+
+- Serveur local : `python3 -m http.server 8765`, puis ouvrir `http://localhost:8765/`. Utiliser `localhost` plutôt que `127.0.0.1`.
+- **Logique du jeu, sans Firebase** (simule 400 parties de 2 à 20 joueurs ; le résultat doit contenir `"ok":true`) :
+  `chromium --headless --virtual-time-budget=20000 --dump-dom http://localhost:8765/tests/simulation.html | grep -o '"ok":[a-z]*'`
+- **Tests de bout en bout dans un vrai navigateur, contre la VRAIE base Firebase** (chaque exécution crée une partie) :
+  `python3 tests/e2e.py e2e|secu|home [url] [dossier_captures]`
+  - `e2e` : partie complète avec 3 joueurs et l'écran télé, jusqu'au podium.
+  - `secu` : vérifie que les règles Firebase refusent la triche.
+  - `home` : la page d'accueil s'affiche.
+
+  L'URL par défaut est le serveur local. On peut passer `https://pdaigle1974.github.io/jeu-de-noel/` pour tester le site en ligne. Les captures d'écran (PNG) aident à vérifier visuellement l'interface.
+- `chromium --screenshot` seul ne convient pas : il capture la page avant la connexion Firebase (écran « Connexion au pôle Nord… »). Il faut utiliser `tests/e2e.py`.
 
 ## Architecture
 
-Le site est statique : HTML, CSS et modules ES chargés directement, sans compilation. Firebase (v10, chargé par CDN gstatic) fournit l'authentification anonyme et la Realtime Database.
+Le site est statique : `index.html`, `css/style.css` et des modules ES dans `js/`. Firebase v10.12.2 et `qrcode-generator` sont chargés par CDN.
 
-- `js/cards.js` : le paquet de cartes. C'est des données pures, et le format de chaque type est documenté en tête du fichier. Ne jamais réutiliser un `id` : les ids servent à éviter les répétitions (`used/`) et sont stockés dans l'état de la partie.
-- `js/game.js` : la logique pure, sans Firebase ni DOM. Chaque fonction `*Updates(room, ts)` retourne un objet de mises à jour **multi-chemins** relatif à `rooms/{CODE}`, appliqué tel quel par `update()`. Un même objet ne doit jamais contenir un chemin et son ancêtre (ex. `turn` et `turn/activity`) : Firebase le refuse. La simulation le vérifie.
-- `js/app.js` : l'interface et Firebase. Tout l'état de la partie vient d'un seul `onValue` sur `rooms/{CODE}`. Chaque changement reconstruit le HTML de `#app` avec des gabarits de chaînes, et le DOM n'est remplacé que si le HTML change. Les champs marqués `data-keep` conservent leur valeur. Les clics passent par délégation : `data-action` → `ACTIONS`, `data-form` → `FORMS`.
-- Paramètres d'URL : `?partie=CODE` pour rejoindre, et `&ecran=1` pour l'écran télé en lecture seule.
-- `database.rules.json` : les règles de sécurité. Elles ne sont **pas déployées automatiquement**. L'utilisateur doit les coller dans Console Firebase → Realtime Database → Règles à chaque modification.
+- **`js/cards.js`** : le paquet de cartes. C'est des données pures, et le format de chaque type (`gain`, `cible`, `choix`, `aveu`, `tous`) est documenté en tête du fichier. Les `id` doivent être uniques et ne jamais être réutilisés : ils sont stockés dans l'état d'une partie (`current.cardId`, `used/`). Une carte `cible` avec une règle d'âge doit avoir un `fallback`.
+- **`js/game.js`** : la logique pure, sans Firebase ni DOM. Chaque fonction `*Updates(room, ts)` retourne un objet de mises à jour **multi-chemins** relatif à `rooms/{CODE}`, appliqué tel quel par `update()`. Un même objet ne doit jamais contenir un chemin et son ancêtre (ex. `turn` et `turn/activity`) : Firebase le refuse, et la simulation le vérifie.
+- **`js/app.js`** : l'interface et Firebase.
+  - Tout l'état vient d'un seul `onValue` sur `rooms/{CODE}`. `view()` reconstruit le HTML de `#app` avec des gabarits de chaînes, et le DOM n'est remplacé que si le HTML change. Un `setInterval` d'une seconde fait apparaître le bouton de remplacement après 20 s.
+  - Les champs `data-keep` conservent leur valeur entre deux rendus. Toujours passer les textes des joueurs par `esc()`.
+  - Les événements passent par délégation : `data-action` → `ACTIONS`, `data-form` → `FORMS`, `data-change`.
+  - Paramètres d'URL : `?partie=CODE` pour rejoindre, et `&ecran=1` pour l'écran télé en lecture seule.
+  - Il n'existe pas d'émoji « canne de Noël ». L'icône est le SVG `CANNE` dans `app.js`.
+- **`database.rules.json`** : les règles de sécurité. **Elles ne sont pas déployées automatiquement** : après chaque modification, l'utilisateur doit coller le fichier dans Console Firebase → Realtime Database → Règles → Publier. Ensuite, relancer `tests/e2e.py secu`.
 
-### Modèle de données et tours
+### Modèle de données et sécurité
 
-`rooms/{CODE}` contient : `hostUid`, `status` (`lobby` | `playing` | `done`), `rounds`, `players/{uid}` (`name`, `age`, `score`, `stats`), `order` (uids mélangés), `turn` (`index`, `uid`, `sub`, `activity`), `current` (carte en cours : `cardId`, `phase` `question` | `target` | `result`, `deltas`, `redraw`…), `used`, `log`.
+`rooms/{CODE}` contient : `hostUid`, `status` (`lobby` | `playing` | `done`), `rounds`, `players/{uid}` (`name`, `age`, `score`, `stats` : `gained`, `lost`, `targeted`, `given`), `order` (uids mélangés), `turn` (`index`, `uid`, `sub`, `activity`), `current` (`cardId`, `phase` `question` | `target` | `result`, `targets`, `resultText`, `deltas`, `redraw`, `choice`, `target`), `used`, `log`.
 
-Ce sont les clients qui exécutent la logique. Les règles garantissent que seuls l'hôte, le joueur actif (`turn/uid`) ou son remplaçant (`turn/sub`) peuvent écrire l'état de jeu. Un joueur peut se déclarer remplaçant (`turn/sub`) seulement après 20 s d'inactivité (`turn/activity`, comparé à `now` côté serveur). Les points d'une carte vont toujours au joueur du tour, même si c'est un remplaçant qui joue. Les scores ne descendent jamais sous 0.
+- Il n'y a pas de serveur : c'est le client du joueur actif qui tire les cartes et calcule les scores.
+- Les règles limitent l'écriture de l'état de jeu à l'hôte (qui peut tout faire dans sa partie), au joueur du tour (`turn/uid`) et à son remplaçant (`turn/sub`).
+- Un joueur inscrit peut se déclarer remplaçant seulement après 20 s d'inactivité (`turn/activity` comparé à `now` côté serveur). L'hôte peut toujours le faire.
+- Les points d'une carte vont toujours au joueur du tour, même si c'est un remplaçant qui joue.
+- Les scores ne descendent jamais sous 0, et un vol ne rapporte que ce que la cible possède.
+- On ne peut s'inscrire que pendant la salle d'attente (`status: lobby`).
+- Limite connue et acceptée : pendant son tour, un joueur qui utilise les outils de développeur pourrait modifier les scores.
 
-Communiquer avec l'utilisateur en français. Les textes du jeu sont en français québécois (ex. « poutine », « rondes »).
+## Décisions de l'utilisateur (2026-12-06)
 
-## Concept : jeu de Noël multijoueur pour le réveillon
+- **Hasard pur** : l'idée d'avantager les aînés a été abandonnée. L'âge sert seulement aux cartes qui le mentionnent (« plus jeune que vous »…).
+- Unité de pointage : les **cannes de Noël**.
+- **Seul l'hôte** (l'utilisateur) crée la partie et choisit le nombre de rondes (1 à 10).
+- L'ordre des tours est **aléatoire**. Si un joueur est absent, quelqu'un d'autre peut jouer à sa place.
+- Un écran télé est **optionnel**, et le classement reste visible sur chaque téléphone.
+- Taille des parties : 6 joueurs, et possiblement une deuxième session d'environ 20 joueurs.
+- Les joueurs sont présumés savoir lire (surtout des adultes).
+- Cartes génériques, comiques et de bon goût. **Pas de cartes personnalisées** pour la famille de l'utilisateur. Les cartes « Aveu » (« Avez-vous déjà fait brûler une dinde ? » → repiger) ont été demandées explicitement.
+- Sons : **discrets**. Fin de partie : podium, confettis et prix humoristiques (prix citron, etc.).
+- Coût : **gratuit** (GitHub Pages + Firebase Spark). Les participants ne paient jamais.
 
-- Chaque joueur se connecte avec son téléphone ou sa tablette et entre un **nom (ou avatar)** et son **âge**.
-- On joue **chacun son tour**. Tout le monde voit le tour en cours, mais **seul le joueur actif peut appuyer** sur le bouton qui tire une carte au hasard.
-- Le pointage (points, cadeaux, bonbons ou étoiles) se met à jour automatiquement, avec un **classement en temps réel** visible par tous.
-- Minimum 2 joueurs, **au moins 6 obligatoires**, idéalement jusqu'à **20**.
-- Le **nombre de rondes** est choisi au début de la partie (chaque joueur joue N fois).
-- Look festif de Noël, humoristique, style cartoon.
+## Avancement (plan de match)
 
-## Types de cartes (exemples tirés de la demande, liste à compléter)
-
-1. **Gain/perte simple** : « Félicitations, vous avez cumulé deux points. »
-2. **Cibler un autre joueur, avec une règle d'âge** : enlever 2 points à un joueur *plus jeune* que soi. Si le joueur actif est le plus jeune, c'est lui qui perd les points. Il faut donc que le joueur actif puisse choisir une cible, avec un filtre selon l'âge.
-3. **Choix au résultat aléatoire** : ex. poutine ou salade. Le résultat d'une option n'est **pas fixe** d'une fois à l'autre (la salade peut faire gagner ou perdre des points). Il faut une petite histoire humoristique pour chaque résultat.
-
-4. **Carte « Aveu »** (ajoutée le 2026-12-06) : une question générique sur l'honneur, ex. « Si vous avez déjà fait brûler une dinde, pigez une autre carte ». Le joueur répond Oui/Non. L'effet peut être un gain, une perte, ou **repiger une carte dans le même tour**. Ces cartes restent génériques : pas de blagues propres à la famille de l'utilisateur.
-
-Les scénarios doivent être variés, comiques et de bon goût. On présume que tous les joueurs savent lire.
-
-**Équilibrage** : **hasard pur**. L'utilisateur a abandonné l'idée d'avantager les aînés : jeunes et vieux ont les mêmes chances. L'âge sert seulement aux cartes qui le mentionnent (type 2).
-
-## Décisions prises (2026-12-06)
-
-- Synchronisation : **Firebase** (Realtime Database + authentification anonyme). Les pages sont hébergées sur GitHub Pages.
-- Unité de pointage : **cannes de Noël** 🍭.
-- **Seul l'utilisateur (l'hôte)** crée la partie et choisit le nombre de rondes.
-- Ordre des tours : **aléatoire**.
-- Si le joueur actif est absent (téléphone en veille), **quelqu'un d'autre peut jouer à sa place**.
-- Un **écran partagé optionnel** (télé ou portable) affiche le classement. Le classement reste aussi visible sur chaque téléphone.
-- Taille des parties : session de 6 joueurs, et possiblement une deuxième d'environ 20 joueurs.
-- Sons : discrets.
-- Fin de partie : podium avec confettis, plus des « prix citron » humoristiques (ex. le plus malchanceux).
-- Échéance : le réveillon, le **24 décembre 2026**.
-
-## Contraintes d'hébergement et de coût
-
-- Si c'est un site web, il doit être hébergé **gratuitement**, de préférence sur le compte **GitHub** de l'utilisateur (GitHub Pages = statique seulement). La synchronisation en temps réel entre appareils demandera donc un service externe gratuit (ex. Firebase Realtime DB/Firestore, Supabase Realtime, PartyKit) ou une architecture équivalente.
-- Les participants ne doivent jamais payer. Une solution payante très abordable est acceptable seulement si aucune option gratuite efficace n'existe, et l'utilisateur paie lui-même.
+1. ✅ Mise en place : dépôt, GitHub Pages et Firebase.
+2. ✅ Prototype : salle d'attente avec code QR, tours, 5 types de cartes, classement en direct, écran télé, podium et prix. Le 2026-12-06, il a été testé de bout en bout sur le site en ligne.
+3. ✅ Moteur de cartes et fin de partie.
+4. ⏳ **Contenu** : passer de 42 à environ 80 à 100 cartes, en tenant compte des commentaires de l'utilisateur après son essai.
+5. ⏳ **Look** : texte plus gros sur l'écran télé, effets sonores discrets avec un bouton pour couper le son. L'animation `pop` de la carte rejoue à chaque nouveau rendu (ex. quand le bouton de remplacement apparaît) : à corriger.
+6. ⏳ Répétition générale avec de vrais téléphones, vers le 20 décembre.
