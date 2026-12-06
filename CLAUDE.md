@@ -69,6 +69,8 @@ Le site est statique : `index.html`, `css/style.css` et des modules ES dans `js/
 
 ## Avancement (plan de match)
 
+**Reprise de la prochaine session** : le 2026-12-06, l'utilisateur est parti essayer le jeu en ligne (ordinateur et téléphone). Il revient avec ses impressions : cartes drôles ou plates, irritants, idées de cartes. Commencer par recueillir ces commentaires, puis enchaîner avec les étapes 4 et 5.
+
 1. ✅ Mise en place : dépôt, GitHub Pages et Firebase.
 2. ✅ Prototype : salle d'attente avec code QR, tours, 5 types de cartes, classement en direct, écran télé, podium et prix. Le 2026-12-06, il a été testé de bout en bout sur le site en ligne.
 3. ✅ Moteur de cartes et fin de partie.
