@@ -40,7 +40,7 @@ Le site est statique : `index.html`, `css/style.css` et des modules ES dans `js/
   - Les éléments `data-anim="clé"` reçoivent la classe `pop` (animation) seulement la première fois qu'une clé apparaît, pour que les rendus suivants ne rejouent pas l'animation.
   - Sons : objet `Sound` (Web Audio, synthétisés, aucun fichier). `soundsFor(prev, room)` les déclenche selon les changements d'état. Bouton 🔊 / 🔇 mémorisé dans `localStorage` (`muet`).
   - Les événements passent par délégation : `data-action` → `ACTIONS`, `data-form` → `FORMS`, `data-change`.
-  - Paramètres d'URL : `?partie=CODE` pour rejoindre, et `&ecran=1` pour l'écran télé en lecture seule.
+  - Paramètres d'URL : `?partie=CODE` pour rejoindre, et `&ecran=1` pour l'écran télé en lecture seule. L'hôte peut afficher le code QR de l'écran télé (`tvPanel()`, bouton `data-action="tvqr"`) dans la salle d'attente et pendant la partie, pour l'ouvrir sur un autre appareil.
   - Il n'existe pas d'émoji « canne de Noël ». L'icône est le SVG `CANNE` dans `app.js`.
 - **`database.rules.json`** : les règles de sécurité. **Elles ne sont pas déployées automatiquement** : après chaque modification, l'utilisateur doit coller le fichier dans Console Firebase → Realtime Database → Règles → Publier. Ensuite, relancer `tests/e2e.py secu`.
 

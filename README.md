@@ -30,7 +30,7 @@ Une fois la partie lancée, on ne peut plus ajouter de joueurs. Vous pouvez reti
 
 ### Écran télé (optionnel)
 
-Dans la salle d'attente, l'hôte a un lien **Ouvrir l'écran télé**. Ouvrez-le sur un ordinateur branché à la télé. Il affiche le code QR, puis la carte en cours et le classement en grand. Cet écran sert seulement à regarder. Pour entendre les sons sur la télé, cliquez une fois n'importe où sur cet écran.
+L'hôte a un bouton **📺 Afficher l'écran télé sur un autre appareil**, dans la salle d'attente et pendant la partie. Il affiche un deuxième code QR : scannez-le avec l'ordi, la tablette ou le téléphone branché à la télé. On peut aussi taper l'adresse `https://pdaigle1974.github.io/jeu-de-noel/?partie=CODE&ecran=1` (remplacer `CODE` par le code de la partie). L'écran télé affiche le code QR d'invitation, puis la carte en cours et le classement en grand. Il sert seulement à regarder, et on peut l'ouvrir même si la partie est commencée. Pour entendre les sons sur la télé, cliquez une fois n'importe où sur cet écran. Le fichier `Instructions écran télé.txt` résume la marche à suivre, à partager avec la personne qui s'occupe de la télé.
 
 ## Les types de cartes
 

@@ -1,0 +1,68 @@
+LE FESTIVAL DE CANNES — AFFICHER LE JEU SUR LA TÉLÉ
+=================================================
+
+L'écran télé montre la partie en grand : le code pour rejoindre, la carte
+en cours et le classement. Il sert seulement à regarder, on ne joue pas
+à partir de la télé. Il est optionnel : le classement reste visible sur
+chaque téléphone.
+
+Ce qu'il faut : un ordinateur, une tablette ou un téléphone branché à la
+télé (câble HDMI, Chromecast, AirPlay, etc.), avec Internet.
+
+
+MÉTHODE 1 : AVEC LE CODE QR (la plus simple)
+--------------------------------------------
+
+1. L'hôte crée la partie sur son téléphone.
+
+2. Sur le téléphone de l'hôte, touchez le bouton
+   « 📺 Afficher l'écran télé sur un autre appareil ».
+   Un code QR apparaît. Le bouton est là dans la salle d'attente,
+   et aussi pendant la partie.
+
+3. Avec l'appareil branché à la télé, scannez ce code QR
+   (appareil photo du téléphone ou de la tablette).
+   La page de l'écran télé s'ouvre.
+
+   Attention : ne scannez pas le grand code QR du haut. Celui-là
+   sert aux joueurs pour s'inscrire.
+
+4. Sur un ordinateur, mettez la page en plein écran : touche F11.
+
+5. Pour entendre les sons sur la télé, cliquez ou touchez une fois
+   n'importe où sur l'écran télé.
+
+
+MÉTHODE 2 : EN TAPANT L'ADRESSE (pratique sur un ordinateur)
+------------------------------------------------------------
+
+1. Notez le code de la partie (4 lettres) affiché sur le téléphone
+   de l'hôte, par exemple ABCD.
+
+2. Sur l'ordinateur branché à la télé, ouvrez le navigateur et tapez
+   cette adresse, en remplaçant ABCD par le vrai code :
+
+   https://pdaigle1974.github.io/jeu-de-noel/?partie=ABCD&ecran=1
+
+3. Plein écran (F11), puis un clic n'importe où pour activer les sons.
+
+
+BON À SAVOIR
+------------
+
+- On peut ouvrir l'écran télé à tout moment, même si la partie est
+  déjà commencée. Il affiche aussitôt la carte en cours et le classement.
+
+- Si la page demande d'entrer un nom pour s'inscrire, c'est que la fin
+  de l'adresse « &ecran=1 » manque. Ajoutez-la et rechargez la page.
+
+- Si l'écran fige ou se met en veille, rechargez simplement la page :
+  la partie continue sans problème.
+
+- Le téléphone de l'hôte reste le « chef » de la partie. Gardez-le à
+  portée de main : c'est lui qui peut jouer à la place d'un absent ou
+  terminer la partie.
+
+- Le bouton 🔊 en haut à droite coupe ou remet les sons.
+
+Joyeux réveillon ! 🎄

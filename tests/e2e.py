@@ -173,6 +173,14 @@ async def scenario_e2e(c):
     await tv.wait_text("Joueurs inscrits (3)")
     await host.shot("salle_hote.png")
     await tv.shot("tele_salle.png")
+    await host.click("[data-action=tvqr]")
+    await host.wait("!!document.querySelector('.tv-qr svg')")
+    href = await host.js("document.querySelector('.tv-qr a').getAttribute('href')")
+    assert href.endswith(f"?partie={code}&ecran=1"), href
+    await host.js("document.querySelector('.tv-qr').scrollIntoView()")
+    await host.shot("salle_hote_qr_tele.png")
+    await host.click(".tv-qr [data-action=tvqr]")
+    await host.wait("!document.querySelector('.tv-qr')")
 
     await host.js("(() => { const s = document.getElementById('rounds'); s.value = '2'; s.dispatchEvent(new Event('change', {bubbles: true})); })()")
     await host.wait_text("3 joueurs × 2 rondes")

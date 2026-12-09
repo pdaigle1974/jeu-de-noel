@@ -22,6 +22,7 @@ const S = {
   confettiDone: false,
   hostOk: false, // cet appareil a entré le mot de passe d'hôte
   showHostLogin: false,
+  showTvQr: false, // l'hôte affiche le code QR de l'écran télé
   animated: new Set(), // animations déjà jouées (voir render)
   muted: localStorage.getItem("muet") === "1",
 };
@@ -60,12 +61,12 @@ function deltaChips(deltas) {
     .join("");
 }
 
-function qrSvg(text, cell = 5) {
+function qrSvg(text, cell = 5, alt = "Code QR pour rejoindre la partie") {
   if (typeof qrcode === "undefined") return "";
   const q = qrcode(0, "M");
   q.addData(text);
   q.make();
-  return q.createSvgTag(cell, 2, "Code QR pour rejoindre la partie");
+  return q.createSvgTag(cell, 2, alt);
 }
 
 function roles(room) {
@@ -189,6 +190,23 @@ function invitePanel(room, big = false) {
   </section>`;
 }
 
+// Réservé à l'hôte : code QR à scanner avec l'appareil branché à la télé.
+function tvPanel() {
+  const url = `${joinUrl(S.code)}&ecran=1`;
+  if (!S.showTvQr) {
+    return `<p class="center-text"><button class="btn-link" data-action="tvqr">📺 Afficher l'écran télé sur un autre appareil</button></p>`;
+  }
+  return `<section class="panel invite tv-qr">
+    <div class="qr">${qrSvg(url, 4, "Code QR de l'écran télé")}</div>
+    <div>
+      <h2>📺 Écran télé</h2>
+      <p>Scannez ce code avec l'ordi, la tablette ou le téléphone branché à la télé. Il affichera la partie en grand, sans pouvoir jouer.</p>
+      <p class="hint url">${esc(url.replace(/^https?:\/\//, ""))}</p>
+      <p class="hint"><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir sur cet appareil</a> · <button class="btn-link" data-action="tvqr">Masquer</button></p>
+    </div>
+  </section>`;
+}
+
 function lobbyView(room) {
   const { isHost, isPlayer } = roles(room);
   const n = G.playerCount(room);
@@ -204,8 +222,8 @@ function lobbyView(room) {
       </label>
       <p class="hint">${n} joueur${n > 1 ? "s" : ""} × ${room.rounds} ronde${room.rounds > 1 ? "s" : ""} = ${n * room.rounds} tours</p>
       <button class="btn btn-gold btn-big" data-action="start" ${n < 2 ? "disabled" : ""}>${n < 2 ? "Il faut au moins 2 joueurs" : "🎅 Lancer la partie !"}</button>
-      <p class="hint"><a href="${esc(joinUrl(S.code))}&ecran=1" target="_blank" rel="noopener">📺 Ouvrir l'écran télé (classement en grand)</a></p>
     </section>`;
+    h += tvPanel();
   }
   if (!isPlayer) h += registerForm(room, isHost);
   else if (!isHost) h += `<section class="panel"><p class="big-msg">C'est noté, ${esc(room.players[S.uid].name)} ! 🎉</p><p class="hint">En attente que l'hôte lance la partie…</p></section>`;
@@ -303,6 +321,7 @@ function gameView(room) {
   if (!room.overtime && room.turn.index === 0 && !room.current) h += HOW_TO;
   if (!r.isPlayer) h += `<p class="hint center-text">Vous regardez la partie en spectateur.</p>`;
   h += leaderboard(room) + logPanel(room);
+  if (r.isHost) h += tvPanel();
   if (r.isHost) h += `<p class="center-text"><button class="btn-link danger" data-action="endnow">Terminer la partie maintenant</button></p>`;
   return h;
 }
@@ -440,6 +459,10 @@ const ACTIONS = {
     S.muted = !S.muted;
     localStorage.setItem("muet", S.muted ? "1" : "0");
     if (!S.muted) Sound.play("up");
+    render();
+  },
+  tvqr: () => {
+    S.showTvQr = !S.showTvQr;
     render();
   },
   hostlogin: () => {
