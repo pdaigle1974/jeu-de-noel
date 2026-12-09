@@ -1,4 +1,4 @@
-# 🎄 Les cannes de Noël
+# 🎄 Le Festival de Cannes
 
 Un petit jeu multijoueur pour le réveillon. Chacun joue sur son téléphone, à tour de rôle : on pige une carte au hasard, et on gagne (ou perd !) des cannes de Noël. La personne qui a le plus de cannes à la fin gagne.
 
@@ -8,7 +8,7 @@ Le jeu est gratuit. Il n'y a rien à installer : un navigateur suffit (télépho
 
 ## Animer une partie (pour l'hôte)
 
-1. Sur votre téléphone ou votre ordinateur, ouvrez le lien et touchez **Créer une nouvelle partie**.
+1. Sur votre téléphone ou votre ordinateur, ouvrez le lien. La première fois sur un appareil, touchez **Je suis l'hôte** et entrez le **mot de passe de l'hôte**. Touchez ensuite **Créer une nouvelle partie**. Les invités, eux, ne peuvent pas créer de partie.
 2. Si vous jouez aussi, inscrivez-vous avec votre nom et votre âge.
 3. Les invités scannent le **code QR** avec l'appareil photo de leur téléphone. Ils peuvent aussi ouvrir le lien et entrer le **code à 4 lettres**. Chacun entre son nom (ou un nom de lutin) et son âge.
 4. Choisissez le **nombre de rondes**. Chaque joueur joue une fois par ronde.
@@ -19,14 +19,18 @@ Une fois la partie lancée, on ne peut plus ajouter de joueurs. Vous pouvez reti
 ### Pendant la partie
 
 - L'ordre des joueurs est tiré au hasard.
+- **Dernière ronde : tout compte double** (si la partie a au moins 2 rondes).
+- **Égalité au premier rang à la fin ?** Les meneurs jouent une **prolongation** (un tour chacun, tout compte double), jusqu'à ce qu'il ne reste qu'un gagnant.
+- Les scores peuvent descendre jusqu'à **−3 cannes**.
 - Seul le joueur dont c'est le tour a le bouton **Piger une carte**. Tout le monde voit la carte et le classement en direct.
 - **Si quelqu'un ne joue pas** (téléphone en veille, parti chercher du dessert…) : après 20 secondes, les autres voient un bouton **Jouer à la place de…**. L'hôte a toujours ce bouton. Les cannes vont quand même à la personne dont c'est le tour.
 - L'hôte peut **terminer la partie** plus tôt (lien en bas de l'écran).
 - À la fin, le jeu affiche un podium, des confettis et des prix spéciaux. L'hôte peut alors **rejouer avec les mêmes joueurs**.
+- Le jeu fait des **sons discrets**. Le bouton 🔊 en haut à droite les coupe (ou les remet).
 
 ### Écran télé (optionnel)
 
-Dans la salle d'attente, l'hôte a un lien **Ouvrir l'écran télé**. Ouvrez-le sur un ordinateur branché à la télé. Il affiche le code QR, puis la carte en cours et le classement en grand. Cet écran sert seulement à regarder.
+Dans la salle d'attente, l'hôte a un lien **Ouvrir l'écran télé**. Ouvrez-le sur un ordinateur branché à la télé. Il affiche le code QR, puis la carte en cours et le classement en grand. Cet écran sert seulement à regarder. Pour entendre les sons sur la télé, cliquez une fois n'importe où sur cet écran.
 
 ## Les types de cartes
 
@@ -35,16 +39,21 @@ Dans la salle d'attente, l'hôte a un lien **Ouvrir l'écran télé**. Ouvrez-le
 | 🎁 Surprise | On gagne ou on perd des cannes, tout simplement. |
 | 🎯 À vous de viser | On choisit un autre joueur pour lui enlever, lui voler ou lui offrir des cannes. Certaines cartes visent seulement quelqu'un de plus jeune (ou de plus vieux) que soi. Si personne ne correspond, l'effet se retourne contre le joueur. |
 | 🤔 Dilemme | Deux choix (ex. poutine ou salade). Le résultat change d'une fois à l'autre : le même choix peut être bon une fois et mauvais la fois suivante ! |
+| 🤷 Préféreriez-vous… | Deux options loufoques (« vous faire chatouiller à vie ou avoir le hoquet à vie ? »). Comme pour les dilemmes, le résultat est tiré au hasard, avec une explication farfelue. |
 | 🙊 Aveu | Une question sur l'honneur (« Avez-vous déjà fait brûler une dinde ? »). Selon la réponse, on gagne, on perd ou on pige une autre carte. |
 | 🌟 Pour tout le monde | Tous les joueurs gagnent ou perdent des cannes. |
 
-Le jeu repose sur le **hasard pur** : jeunes et vieux ont les mêmes chances. Les scores ne descendent jamais sous zéro.
+Le jeu repose sur le **hasard pur** : jeunes et vieux ont les mêmes chances.
 
 ## Modifier le jeu
 
 ### Ajouter ou modifier des cartes
 
 Toutes les cartes sont dans **`js/cards.js`**. Pour en ajouter une, copiez une carte du même type, changez le texte et donnez-lui un **`id` unique** (ex. `g15`). Les explications de chaque type sont au début du fichier. Une fois le fichier envoyé sur GitHub, le site est mis à jour en environ une minute.
+
+### Changer le mot de passe de l'hôte
+
+Le mot de passe est rangé dans la base de données, à un endroit que personne ne peut lire. Pour le changer : **Console Firebase → Realtime Database → Données**, puis modifiez la valeur de `hostKey`. Chaque appareil de l'hôte devra ensuite entrer le nouveau mot de passe.
 
 ### Règles de sécurité Firebase
 

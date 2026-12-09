@@ -7,6 +7,7 @@ import { CARDS, CARD_BY_ID } from "./cards.js";
 
 export const SUBSTITUTE_DELAY_MS = 20000;
 export const MAX_ROUNDS = 10;
+export const MIN_SCORE = -3; // doit correspondre à database.rules.json
 
 export function shuffle(arr, rnd = Math.random) {
   const a = [...arr];
@@ -21,8 +22,10 @@ export function playerCount(room) {
   return Object.keys(room.players || {}).length;
 }
 
+// En prolongation, `order` ne contient que les meneurs à égalité et chacun joue une fois.
 export function totalTurns(room) {
-  return (room.rounds || 1) * (room.order ? room.order.length : 0);
+  const n = room.order ? room.order.length : 0;
+  return room.overtime ? n : (room.rounds || 1) * n;
 }
 
 export function currentRound(room) {
@@ -32,6 +35,19 @@ export function currentRound(room) {
 
 export function isLastTurn(room) {
   return (room.turn?.index ?? 0) + 1 >= totalTurns(room);
+}
+
+// Dernière ronde (si la partie en compte au moins 2) et prolongation : tout compte double.
+export function multiplier(room) {
+  if (room.overtime) return 2;
+  return (room.rounds || 1) >= 2 && currentRound(room) === room.rounds ? 2 : 1;
+}
+
+// Joueurs à égalité au premier rang (liste vide s'il y a un seul meneur).
+export function tiedLeaders(room) {
+  const ps = rankedPlayers(room);
+  const top = ps.filter((p) => p.rank === 1);
+  return top.length >= 2 ? top.map((p) => p.id) : [];
 }
 
 export function eligibleTargets(room, actorUid, rule) {
@@ -51,7 +67,7 @@ function logKey(rnd) {
   return `${Date.now()}_${Math.floor(rnd() * 1e6).toString().padStart(6, "0")}`;
 }
 
-// Applique des variations de score (sans descendre sous 0) et met à jour les stats.
+// Applique des variations de score (sans descendre sous MIN_SCORE) et met à jour les stats.
 // Retourne les variations réellement appliquées.
 function applyDeltas(room, u, raw) {
   const actual = {};
@@ -59,7 +75,7 @@ function applyDeltas(room, u, raw) {
     const p = room.players?.[id];
     if (!p || !d) continue;
     const old = p.score || 0;
-    const next = Math.max(0, old + d);
+    const next = Math.max(MIN_SCORE, old + d);
     const real = next - old;
     if (!real) continue;
     actual[id] = real;
@@ -71,9 +87,37 @@ function applyDeltas(room, u, raw) {
   return actual;
 }
 
-function resolve(room, u, card, { resultText = "", deltas = {}, extra = {}, ts, rnd }) {
-  const actual = applyDeltas(room, u, deltas);
-  u.current = { cardId: card.id, phase: "result", resultText, deltas: actual, ...extra };
+// Petite image affichée avec le résultat, tirée une fois pour que tout le monde voie la même.
+const EMOJIS = {
+  redraw: ["🔁", "🃏", "🙈"],
+  up: ["🎉", "🥳", "🤩", "🙌", "✨", "🍪", "🎊", "😎"],
+  bigUp: ["🤑", "🏆", "🚀", "💰", "👑"],
+  down: ["😱", "🙀", "😬", "🤦", "💸", "😭", "🫠"],
+  mixed: ["😈", "🤝", "🎭", "⚔️", "🎯"],
+  none: ["🤷", "😐"],
+};
+
+function pickEmoji(actual, player, redraw, rnd) {
+  const vals = Object.values(actual);
+  let pool;
+  if (redraw) pool = EMOJIS.redraw;
+  else if (!vals.length) pool = EMOJIS.none;
+  else if (vals.length > 1 && vals.some((d) => d > 0) && vals.some((d) => d < 0)) pool = EMOJIS.mixed;
+  else {
+    const d = actual[player] ?? vals[0];
+    pool = d >= 4 ? EMOJIS.bigUp : d > 0 ? EMOJIS.up : EMOJIS.down;
+  }
+  return pool[Math.floor(rnd() * pool.length)];
+}
+
+const scaleDeltas = (deltas, m) => Object.fromEntries(Object.entries(deltas).map(([id, d]) => [id, d * m]));
+
+// `deltas` sont les valeurs de la carte ; on y applique le multiplicateur de la ronde
+// (sauf si scaled: true, quand l'appelant l'a déjà fait).
+function resolve(room, u, card, { resultText = "", deltas = {}, extra = {}, scaled = false, ts, rnd }) {
+  const actual = applyDeltas(room, u, scaled ? deltas : scaleDeltas(deltas, multiplier(room)));
+  const emoji = pickEmoji(actual, room.turn.uid, extra.redraw, rnd);
+  u.current = { cardId: card.id, phase: "result", resultText, deltas: actual, emoji, ...extra };
   u[`log/${logKey(rnd)}`] = { player: room.turn.uid, type: card.type, deltas: actual, at: ts };
   return u;
 }
@@ -106,7 +150,7 @@ export function drawUpdates(room, ts, rnd = Math.random) {
       u.current = { cardId: card.id, phase: "target", targets };
       return u;
     }
-    default: // choix, aveu
+    default: // choix, prefere, aveu
       u.current = { cardId: card.id, phase: "question" };
       return u;
   }
@@ -116,7 +160,7 @@ export function chooseUpdates(room, choiceIndex, ts, rnd = Math.random) {
   const card = CARD_BY_ID[room.current.cardId];
   const player = room.turn.uid;
   const u = { "turn/activity": ts };
-  if (card.type === "choix") {
+  if (card.type === "choix" || card.type === "prefere") {
     const option = card.options[choiceIndex];
     const outcome = option.outcomes[Math.floor(rnd() * option.outcomes.length)];
     return resolve(room, u, card, {
@@ -141,25 +185,39 @@ export function targetUpdates(room, targetUid, ts, rnd = Math.random) {
   const player = room.turn.uid;
   const target = room.players[targetUid];
   const u = { "turn/activity": ts };
-  let soi = card.soi || 0;
-  // Un vol ne rapporte que ce que la cible possède vraiment.
-  if (card.cible < 0 && soi > 0) soi = Math.min(soi, target.score || 0);
-  const deltas = { [targetUid]: card.cible };
+  const m = multiplier(room);
+  const cible = card.cible * m;
+  let soi = (card.soi || 0) * m;
+  // Un vol ne rapporte que ce que la cible perd vraiment (elle ne descend pas sous MIN_SCORE).
+  if (cible < 0 && soi > 0) {
+    const old = target.score || 0;
+    soi = Math.min(soi, old - Math.max(MIN_SCORE, old + cible));
+  }
+  const deltas = { [targetUid]: cible };
   if (soi) deltas[player] = soi;
 
   const tStats = target.stats || {};
   u[`players/${targetUid}/stats/targeted`] = (tStats.targeted || 0) + 1;
-  if (card.cible > 0) {
+  if (cible > 0) {
     const pStats = room.players[player].stats || {};
-    u[`players/${player}/stats/given`] = (pStats.given || 0) + card.cible;
+    u[`players/${player}/stats/given`] = (pStats.given || 0) + cible;
   }
-  return resolve(room, u, card, { deltas, extra: { target: targetUid }, ts, rnd });
+  return resolve(room, u, card, { deltas, scaled: true, extra: { target: targetUid }, ts, rnd });
 }
 
-export function nextUpdates(room, ts) {
+export function nextUpdates(room, ts, rnd = Math.random) {
   const index = room.turn.index + 1;
   if (index >= totalTurns(room)) {
-    return { status: "done", current: null, "turn/activity": ts };
+    const tied = tiedLeaders(room);
+    if (!tied.length) return { status: "done", current: null, "turn/activity": ts };
+    // Égalité au premier rang : prolongation, chaque meneur rejoue une fois.
+    const order = shuffle(tied, rnd);
+    return {
+      overtime: (room.overtime || 0) + 1,
+      order,
+      turn: { index: 0, uid: order[0], activity: ts },
+      current: null,
+    };
   }
   return {
     turn: { index, uid: room.order[index % room.order.length], activity: ts },
@@ -185,6 +243,7 @@ export function startUpdates(room, ts, rnd = Math.random) {
     order,
     turn: { index: 0, uid: order[0], activity: ts },
     current: null,
+    overtime: null,
     used: null,
     log: null,
   };
@@ -193,7 +252,7 @@ export function startUpdates(room, ts, rnd = Math.random) {
 }
 
 export function restartUpdates(room) {
-  const u = { status: "lobby", order: null, turn: null, current: null, used: null, log: null };
+  const u = { status: "lobby", order: null, turn: null, current: null, overtime: null, used: null, log: null };
   resetScores(room, u);
   return u;
 }

@@ -34,9 +34,12 @@ for (const c of CARDS) {
   if (ids.has(c.id)) log("id en double " + c.id);
   ids.add(c.id);
   if (c.type === "cible" && c.rule !== "nimporte" && !c.fallback) log("carte cible sans fallback " + c.id);
+  const effects = c.type === "aveu" ? [c.oui, c.non] : c.options ? c.options.flatMap((o) => o.outcomes) : [c];
+  for (const e of effects) if (!e.redraw && !(e.delta || e.cible || e.soi)) log("effet nul " + c.id);
+  if (c.options && c.options.length !== 2) log("il faut 2 options " + c.id);
 }
 
-let games = 0, turnsPlayed = 0, redraws = 0, targets = 0, fallbacks = 0;
+let games = 0, turnsPlayed = 0, redraws = 0, targets = 0, fallbacks = 0, noChange = 0, overtimes = 0, doubled = 0;
 for (let g = 0; g < 400; g++) {
   const n = 2 + (g % 19);
   const rounds = 1 + (g % 5);
@@ -60,20 +63,30 @@ for (let g = 0; g < 400; g++) {
       redraws++;
       apply(room, G.drawUpdates(room, 1));
     } else {
-      for (const p of Object.values(room.players)) if (p.score < 0 || !Number.isInteger(p.score)) log("score invalide " + p.score);
+      for (const p of Object.values(room.players)) if (p.score < G.MIN_SCORE || !Number.isInteger(p.score)) log("score invalide " + p.score);
+      if (!c.emoji) log("pas d'émoticône " + c.cardId);
+      if (!Object.keys(c.deltas || {}).length) noChange++;
+      if (G.multiplier(room) > 1) doubled++;
       turns++;
+      const wasOvertime = room.overtime || 0;
       apply(room, G.nextUpdates(room, 1));
+      if ((room.overtime || 0) > wasOvertime) {
+        overtimes++;
+        if (room.order.length < 2) log("prolongation avec moins de 2 joueurs");
+      }
     }
   }
-  if (turns !== n * rounds) log(`tours joués ${turns} au lieu de ${n * rounds}`);
-  if (new Set(room.order).size !== n) log("ordre de jeu incomplet");
+  if (room.status !== "done") log("partie non terminée");
+  if (G.tiedLeaders(room).length) log("égalité au premier rang à la fin");
+  if (turns < n * rounds) log(`tours joués ${turns} au lieu d'au moins ${n * rounds}`);
+  if (!room.overtime && new Set(room.order).size !== n) log("ordre de jeu incomplet");
   G.awards(room);
   apply(room, G.restartUpdates(room));
-  if (room.status !== "lobby" || Object.values(room.players).some((p) => p.score !== 0 || p.stats)) log("remise à zéro incomplète");
+  if (room.status !== "lobby" || room.overtime || Object.values(room.players).some((p) => p.score !== 0 || p.stats)) log("remise à zéro incomplète");
   games++;
   turnsPlayed += turns;
 }
-const result = { ok: errs.length === 0, games, turnsPlayed, redraws, targets, fallbacks, cards: CARDS.length, errors: [...new Set(errs)].slice(0, 20) };
+const result = { ok: errs.length === 0, games, turnsPlayed, redraws, targets, fallbacks, noChange, overtimes, doubled, cards: CARDS.length, errors: [...new Set(errs)].slice(0, 20) };
 document.getElementById("out").textContent = JSON.stringify(result);
 </script>
 </body>

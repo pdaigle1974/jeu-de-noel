@@ -1,9 +1,16 @@
 {
   "rules": {
+    "hostKey": { ".read": false, ".write": false },
+    "hosts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.val() === root.child('hostKey').val()"
+      }
+    },
     "rooms": {
       "$code": {
         ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && newData.child('hostUid').val() === auth.uid) || data.child('hostUid').val() === auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.child('hostUid').val() === auth.uid && root.child('hostKey').exists() && root.child('hosts/' + auth.uid).val() === root.child('hostKey').val()) || data.child('hostUid').val() === auth.uid)",
         "players": {
           "$uid": {
             ".write": "auth != null && $uid === auth.uid && root.child('rooms/' + $code + '/status').val() === 'lobby'",
@@ -12,7 +19,7 @@
             "age": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 120" },
             "score": {
               ".write": "auth != null && root.child('rooms/' + $code + '/status').val() === 'playing' && (auth.uid === root.child('rooms/' + $code + '/turn/uid').val() || auth.uid === root.child('rooms/' + $code + '/turn/sub').val())",
-              ".validate": "newData.isNumber() && newData.val() >= 0"
+              ".validate": "newData.isNumber() && newData.val() >= -3"
             },
             "stats": {
               ".write": "auth != null && root.child('rooms/' + $code + '/status').val() === 'playing' && (auth.uid === root.child('rooms/' + $code + '/turn/uid').val() || auth.uid === root.child('rooms/' + $code + '/turn/sub').val())"
@@ -27,6 +34,13 @@
         },
         "current": {
           ".write": "auth != null && root.child('rooms/' + $code + '/status').val() === 'playing' && (auth.uid === root.child('rooms/' + $code + '/turn/uid').val() || auth.uid === root.child('rooms/' + $code + '/turn/sub').val())"
+        },
+        "order": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/status').val() === 'playing' && (auth.uid === root.child('rooms/' + $code + '/turn/uid').val() || auth.uid === root.child('rooms/' + $code + '/turn/sub').val())"
+        },
+        "overtime": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/status').val() === 'playing' && (auth.uid === root.child('rooms/' + $code + '/turn/uid').val() || auth.uid === root.child('rooms/' + $code + '/turn/sub').val())",
+          ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
         },
         "used": {
           ".write": "auth != null && root.child('rooms/' + $code + '/status').val() === 'playing' && (auth.uid === root.child('rooms/' + $code + '/turn/uid').val() || auth.uid === root.child('rooms/' + $code + '/turn/sub').val())"

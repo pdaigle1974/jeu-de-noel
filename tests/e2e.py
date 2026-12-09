@@ -4,6 +4,8 @@
 ATTENTION : ce test utilise la VRAIE base Firebase du jeu. Chaque exécution crée une partie.
 
 Prérequis : chromium, et le module Python `websockets` (déjà installé sur la machine).
+Le mot de passe de l'hôte est lu dans la variable d'environnement JEU_MDP_HOTE, ou à défaut
+dans le fichier tests/.mdp-hote (ignoré par git).
 
 Usage :
     python3 tests/e2e.py <scenario> [url] [dossier_captures]
@@ -21,6 +23,17 @@ import urllib.request
 import websockets
 
 FB = "https://www.gstatic.com/firebasejs/10.12.2"
+
+
+def host_password():
+    pw = os.environ.get("JEU_MDP_HOTE")
+    if not pw:
+        f = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".mdp-hote")
+        if os.path.exists(f):
+            pw = open(f, encoding="utf-8").read().strip()
+    if not pw:
+        sys.exit("Mot de passe de l'hôte introuvable : définir JEU_MDP_HOTE ou créer tests/.mdp-hote")
+    return pw
 PORT = 9333
 
 
@@ -112,6 +125,9 @@ class Ctx:
     async def setup_game(self, players, host_plays=True):
         """Crée une partie, inscrit les joueurs. Retourne (code, hôte, [pages des joueurs])."""
         host = await self.page("", "hôte")
+        await host.click("[data-action=hostlogin]")
+        await host.fill("#hostPw", host_password())
+        await host.click("form[data-form=hostlogin] button")
         await host.click("[data-action=create]")
         await host.wait("location.search.includes('partie=')")
         code = await host.js("new URLSearchParams(location.search).get('partie')")
@@ -139,8 +155,15 @@ class Ctx:
 async def scenario_home(c):
     p = await c.page("", "accueil")
     await p.wait_text("Rejoindre une partie")
+    await p.wait("!!document.querySelector('[data-action=hostlogin]')")
+    assert not await p.has("[data-action=create]"), "un invité voit le bouton Créer"
     await p.shot("accueil.png")
-    print("Accueil OK")
+    await p.click("[data-action=hostlogin]")
+    await p.fill("#hostPw", "mauvais-mot-de-passe")
+    await p.click("form[data-form=hostlogin] button")
+    await p.wait_text("Mot de passe incorrect")
+    await p.shot("accueil_mdp.png")
+    print("Accueil OK (mauvais mot de passe refusé)")
 
 
 async def scenario_e2e(c):
@@ -158,8 +181,10 @@ async def scenario_e2e(c):
         await p.wait_text("Ronde 1 / 2")
     print("Partie lancée")
 
-    for turn in range(6):
-        await asyncio.sleep(0.5)
+    for turn in range(20):  # 6 tours, plus une prolongation éventuelle
+        await asyncio.sleep(0.8)
+        if await players[0].js("document.body.innerText.includes('Bravo')"):
+            break
         with_button = [p for p in players if await p.has("[data-action=draw]")]
         assert len(with_button) == 1, f"tour {turn + 1} : {len(with_button)} joueurs ont le bouton Piger (attendu : 1)"
         active = with_button[0]
@@ -173,10 +198,10 @@ async def scenario_e2e(c):
             elif await active.has("[data-action=draw]"):  # carte « repiger »
                 await active.click("[data-action=draw]")
             elif await active.has("[data-action=next]"):
-                if turn == 1:
-                    await active.shot("joueur_actif.png")
-                    await next(p for p in players if p is not active).shot("joueur_spectateur.png")
-                    await tv.shot("tele_partie.png")
+                if turn in (1, 5):
+                    await active.shot(f"joueur_actif_{turn}.png")
+                    await next(p for p in players if p is not active).shot(f"joueur_spectateur_{turn}.png")
+                    await tv.shot(f"tele_partie_{turn}.png")
                 await active.click("[data-action=next]")
                 break
         else:
@@ -208,6 +233,9 @@ async def scenario_secu(c):
         # (chemin, valeur, accepté attendu pour le joueur actif) — un joueur en attente doit toujours être refusé.
         cases = [
             (f"players/{uid}/score", 99, True),
+            (f"players/{uid}/score", -4, False),
+            ("overtime", 5, False),
+            (f"hosts/{uid}", "devine", False),
             ("current", {"cardId": "g3", "phase": "result"}, True),
             ("status", "lobby", False),
             ("turn/sub", uid, True),
@@ -220,6 +248,16 @@ async def scenario_secu(c):
             print(f"{p.name} ({label}) écrit {path.replace(uid, 'moi')} : {'accepté' if accepted else 'refusé'}")
             if accepted != expected:
                 failures.append(f"{p.name} {path}")
+    intrus = f"""(async () => {{
+      const {{ getApp }} = await import('{FB}/firebase-app.js');
+      const {{ getDatabase, ref, set }} = await import('{FB}/firebase-database.js');
+      const {{ getAuth }} = await import('{FB}/firebase-auth.js');
+      try {{ await set(ref(getDatabase(getApp()), 'rooms/ZZ' + Date.now()), {{ hostUid: getAuth().currentUser.uid, status: 'lobby', rounds: 1 }}); return true; }} catch (e) {{ return false; }}
+    }})()"""
+    created = await players[0].js(intrus)
+    print(f"Un invité crée une partie : {'accepté' if created else 'refusé'}")
+    if created:
+        failures.append("création de partie par un invité")
     assert not failures, f"règles inattendues : {failures}"
     print("Sécurité OK")
 

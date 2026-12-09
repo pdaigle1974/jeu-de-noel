@@ -20,6 +20,10 @@ const S = {
   busy: false,
   unsub: null,
   confettiDone: false,
+  hostOk: false, // cet appareil a entré le mot de passe d'hôte
+  showHostLogin: false,
+  animated: new Set(), // animations déjà jouées (voir render)
+  muted: localStorage.getItem("muet") === "1",
 };
 
 const $app = document.getElementById("app");
@@ -37,11 +41,16 @@ const KIND = {
   gain: { icon: "🎁", label: "Surprise !" },
   cible: { icon: "🎯", label: "À vous de viser" },
   choix: { icon: "🤔", label: "Dilemme" },
+  prefere: { icon: "🤷", label: "Préféreriez-vous…" },
   aveu: { icon: "🙊", label: "Aveu sur l'honneur" },
   tous: { icon: "🌟", label: "Pour tout le monde" },
 };
 
+// Identifie la carte en cours, pour ne jouer son animation qu'une fois.
+const cardKey = (room) => `${room.overtime || 0}-${room.turn?.index}-${room.current?.cardId}-${Object.keys(room.used || {}).length}`;
+
 const nameOf = (id) => S.room?.players?.[id]?.name ?? "Lutin disparu";
+const num = (n) => (n < 0 ? `−${-n}` : `${n}`);
 
 function deltaChips(deltas) {
   const entries = Object.entries(deltas || {});
@@ -89,7 +98,7 @@ const errorBox = () => (S.error ? `<div class="error" data-action="dismiss">${es
 
 function titleBlock(small = false) {
   return `<header class="title ${small ? "title-small" : ""}">
-    <h1>${CANNE}Les cannes de Noël${CANNE}</h1>
+    <h1>${CANNE}Le Festival de Cannes${CANNE}</h1>
     ${small ? "" : `<p class="subtitle">Le jeu le plus sucré du réveillon</p>`}
   </header>`;
 }
@@ -104,11 +113,38 @@ function homeView() {
     </form>
     <p class="hint">Ou scannez le code QR affiché par l'hôte.</p>
   </section>
-  <section class="panel panel-quiet">
-    <h2>Vous êtes l'hôte ?</h2>
-    <button class="btn btn-gold" data-action="create">Créer une nouvelle partie</button>
+  ${hostPanel()}`;
+}
+
+function hostPanel() {
+  if (S.hostOk) {
+    return `<section class="panel panel-quiet">
+      <h2>Vous êtes l'hôte 👑</h2>
+      <button class="btn btn-gold" data-action="create">Créer une nouvelle partie</button>
+    </section>`;
+  }
+  if (!S.showHostLogin) return `<button class="btn-link" data-action="hostlogin">👑 Je suis l'hôte</button>`;
+  return `<section class="panel panel-quiet">
+    <h2>Mot de passe de l'hôte</h2>
+    <form data-form="hostlogin" class="row">
+      <input id="hostPw" data-keep type="password" autocomplete="current-password" placeholder="Mot de passe" required>
+      <button class="btn">OK</button>
+    </form>
+    <p class="hint">Seul l'hôte peut créer une partie. Les invités n'ont qu'à scanner le code QR.</p>
   </section>`;
 }
+
+const HOW_TO = `<section class="panel howto">
+  <h2>Comment jouer ?</h2>
+  <ul>
+    <li>🎯 <b>Le but :</b> avoir le plus de cannes de Noël à la fin de la partie.</li>
+    <li>🎅 Chacun son tour, dans un ordre tiré au hasard, on <b>pige une carte</b> sur son téléphone.</li>
+    <li>🎁 La carte fait gagner ou perdre des cannes. Parfois, il faut faire un choix, avouer quelque chose… ou viser un autre joueur !</li>
+    <li>⚡ <b>Dernière ronde :</b> tout compte double !</li>
+    <li>🤝 Égalité au premier rang à la fin ? Une <b>prolongation</b> départage les meneurs.</li>
+    <li>🥶 Attention : on peut descendre jusqu'à −3 cannes.</li>
+  </ul>
+</section>`;
 
 function notFoundView() {
   return `${titleBlock()}<section class="panel"><h2>Partie introuvable 😕</h2>
@@ -174,6 +210,7 @@ function lobbyView(room) {
   if (!isPlayer) h += registerForm(room, isHost);
   else if (!isHost) h += `<section class="panel"><p class="big-msg">C'est noté, ${esc(room.players[S.uid].name)} ! 🎉</p><p class="hint">En attente que l'hôte lance la partie…</p></section>`;
   h += `<section class="panel"><h2>Joueurs inscrits (${n})</h2>${playerList(room, { kick: isHost })}</section>`;
+  h += HOW_TO;
   if (!isHost && isPlayer) h += invitePanel(room);
   return h;
 }
@@ -193,12 +230,14 @@ function cardArea(room, r) {
 
   const card = CARD_BY_ID[cur.cardId];
   const k = KIND[card.type];
-  let h = `${subNote}<article class="game-card type-${card.type}">
-    <div class="kind">${k.icon} ${k.label}</div>
+  const key = cardKey(room);
+  const x2 = G.multiplier(room) > 1 ? `<span class="x2">×2</span>` : "";
+  let h = `${subNote}<article class="game-card type-${card.type}" data-anim="card-${key}">
+    <div class="kind">${k.icon} ${k.label}</div>${x2}
     <p class="card-text">${esc(card.text)}</p>`;
 
   if (cur.phase === "question") {
-    const labels = card.type === "choix" ? card.options.map((o) => o.label) : ["Oui, je l'avoue", "Non, jamais !"];
+    const labels = card.options ? card.options.map((o) => o.label) : ["Oui, je l'avoue", "Non, jamais !"];
     h += r.acting
       ? `<div class="choices">${labels.map((l, i) => `<button class="btn" data-action="choose" data-value="${i}" ${S.busy ? "disabled" : ""}>${esc(l)}</button>`).join("")}</div>`
       : `<p class="thinking">${turnName} réfléchit… 🤔</p>`;
@@ -207,10 +246,13 @@ function cardArea(room, r) {
       ? `<div class="choices">${(cur.targets || []).map((id) => `<button class="btn btn-target" data-action="target" data-value="${id}" ${S.busy ? "disabled" : ""}>🧝 ${esc(nameOf(id))}</button>`).join("")}</div>`
       : `<p class="thinking">${turnName} choisit sa cible… 😈</p>`;
   } else {
+    h += `<div class="result" data-anim="res-${key}">`;
+    if (cur.emoji) h += `<div class="result-emoji">${esc(cur.emoji)}</div>`;
     if (cur.resultText) h += `<p class="result-text">${esc(cur.resultText)}</p>`;
-    h += `<div class="chips">${deltaChips(cur.deltas)}</div>`;
+    h += `<div class="chips">${deltaChips(cur.deltas)}</div></div>`;
     if (r.acting) {
-      const label = cur.redraw ? "🎁 Piger une autre carte" : G.isLastTurn(room) ? "🏆 Voir le podium" : "Joueur suivant ➜";
+      const last = G.isLastTurn(room);
+      const label = cur.redraw ? "🎁 Piger une autre carte" : !last ? "Joueur suivant ➜" : G.tiedLeaders(room).length ? "⚡ Égalité ! Prolongation" : "🏆 Voir le podium";
       h += `<button class="btn btn-gold btn-big" data-action="${cur.redraw ? "draw" : "next"}" ${S.busy ? "disabled" : ""}>${label}</button>`;
     }
   }
@@ -226,7 +268,7 @@ function leaderboard(room, big = false) {
     .map((p) => `<li class="${p.id === S.uid && !S.tv ? "me" : ""} ${p.id === turnUid ? "turn" : ""}">
       <span class="rank">${medal(p.rank)}</span>
       <span class="pname">${esc(p.name)}${p.id === turnUid ? " 🎅" : ""}</span>
-      <span class="score">${p.score} ${CANNE}</span></li>`)
+      <span class="score ${p.score < 0 ? "neg" : ""}">${num(p.score)} ${CANNE}</span></li>`)
     .join("")}</ol></section>`;
 }
 
@@ -241,14 +283,24 @@ function logPanel(room) {
 function turnBanner(room, r) {
   const name = esc(nameOf(room.turn.uid));
   const msg = r.isTurn ? `C'est votre tour, ${name} !` : `C'est le tour de <b>${name}</b>`;
-  return `<div class="topbar"><span>Ronde ${G.currentRound(room)} / ${room.rounds}</span><span>Partie ${esc(S.code)}</span></div>
-    <div class="turn-banner ${r.isTurn ? "mine" : ""}">🎅 ${msg}</div>`;
+  const ronde = room.overtime ? `⚡ Prolongation${room.overtime > 1 ? ` no ${room.overtime}` : ""}` : `Ronde ${G.currentRound(room)} / ${room.rounds}`;
+  let special = "";
+  if (room.overtime) {
+    const names = room.order.map((id) => esc(nameOf(id)));
+    const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names.at(-1)}` : names[0];
+    special = `<div class="double">🤝 Égalité au premier rang ! Prolongation entre ${list}. Tout compte double !</div>`;
+  } else if (G.multiplier(room) > 1) {
+    special = `<div class="double">⚡ Dernière ronde : tout compte double !</div>`;
+  }
+  return `<div class="topbar"><span>${ronde}</span><span>Partie ${esc(S.code)}</span></div>
+    <div class="turn-banner ${r.isTurn ? "mine" : ""}">🎅 ${msg}</div>${special}`;
 }
 
 function gameView(room) {
   const r = roles(room);
   let h = turnBanner(room, r) + errorBox();
   h += `<section class="stage">${cardArea(room, r)}</section>`;
+  if (!room.overtime && room.turn.index === 0 && !room.current) h += HOW_TO;
   if (!r.isPlayer) h += `<p class="hint center-text">Vous regardez la partie en spectateur.</p>`;
   h += leaderboard(room) + logPanel(room);
   if (r.isHost) h += `<p class="center-text"><button class="btn-link danger" data-action="endnow">Terminer la partie maintenant</button></p>`;
@@ -259,7 +311,7 @@ function podium(room) {
   const ps = G.rankedPlayers(room);
   const top = [ps[1], ps[0], ps[2]];
   return `<div class="podium">${top
-    .map((p, i) => (p ? `<div class="step step-${[2, 1, 3][i]}"><div class="pname">${esc(p.name)}</div><div class="score">${p.score} ${CANNE}</div><div class="block">${["🥈", "🥇", "🥉"][i]}</div></div>` : `<div class="step"></div>`))
+    .map((p, i) => (p ? `<div class="step step-${[2, 1, 3][i]}"><div class="pname">${esc(p.name)}</div><div class="score">${num(p.score)} ${CANNE}</div><div class="block">${["🥈", "🥇", "🥉"][i]}</div></div>` : `<div class="step"></div>`))
     .join("")}</div>`;
 }
 
@@ -287,7 +339,7 @@ function endView(room) {
 function tvView(room) {
   if (room.status === "lobby") {
     return `<div class="tv">${titleBlock()}<div class="tv-grid">${invitePanel(room, true)}
-      <section class="panel"><h2>Joueurs inscrits (${G.playerCount(room)})</h2>${playerList(room)}</section></div></div>`;
+      <section class="panel"><h2>Joueurs inscrits (${G.playerCount(room)})</h2>${playerList(room)}</section></div>${HOW_TO}</div>`;
   }
   if (room.status === "playing") {
     const r = roles(room);
@@ -303,7 +355,7 @@ function tvView(room) {
 
 let lastHtml = "";
 function render() {
-  const html = view();
+  const html = view() + (S.tv || S.code ? `<button class="sound-toggle" data-action="mute" aria-label="${S.muted ? "Activer le son" : "Couper le son"}">${S.muted ? "🔇" : "🔊"}</button>` : "");
   if (html !== lastHtml) {
     const saved = {};
     $app.querySelectorAll("input[data-keep]").forEach((i) => (saved[i.id] = i.value));
@@ -315,6 +367,12 @@ function render() {
       if (el) el.value = v;
     }
     if (focusId) document.getElementById(focusId)?.focus();
+    // Le DOM est reconstruit à chaque changement : on n'anime qu'à la première apparition.
+    $app.querySelectorAll("[data-anim]").forEach((el) => {
+      if (S.animated.has(el.dataset.anim)) return;
+      S.animated.add(el.dataset.anim);
+      el.classList.add("pop");
+    });
   }
   if (S.room?.status === "done") {
     if (!S.confettiDone) {
@@ -326,8 +384,12 @@ function render() {
 
 // ---------- Actions ----------
 
+// Erreur dont le message s'adresse directement au joueur.
+class UserError extends Error {}
+
 function friendlyError(err) {
   const msg = String(err?.message || err);
+  if (err instanceof UserError) return msg;
   if (/permission/i.test(msg)) return "Action refusée : ce n'est peut-être plus votre tour.";
   if (/network|offline/i.test(msg)) return "Problème de connexion Internet. Réessayez.";
   return "Oups ! " + msg;
@@ -357,7 +419,9 @@ function openRoom(code) {
   S.unsub = onValue(
     roomRef(),
     (snap) => {
+      const prev = S.room;
       S.room = snap.val();
+      soundsFor(prev, S.room);
       render();
     },
     (err) => {
@@ -372,6 +436,17 @@ const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ";
 const randomCode = () => Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join("");
 
 const ACTIONS = {
+  mute: () => {
+    S.muted = !S.muted;
+    localStorage.setItem("muet", S.muted ? "1" : "0");
+    if (!S.muted) Sound.play("up");
+    render();
+  },
+  hostlogin: () => {
+    S.showHostLogin = true;
+    render();
+    document.getElementById("hostPw")?.focus();
+  },
   dismiss: () => {
     S.error = "";
     render();
@@ -386,7 +461,14 @@ const ACTIONS = {
         code = randomCode();
         if (!(await get(ref(db, `rooms/${code}/hostUid`))).exists()) break;
       }
-      await set(ref(db, `rooms/${code}`), { hostUid: S.uid, status: "lobby", rounds: 3, createdAt: serverTimestamp() });
+      try {
+        await set(ref(db, `rooms/${code}`), { hostUid: S.uid, status: "lobby", rounds: 3, createdAt: serverTimestamp() });
+      } catch (err) {
+        if (!/permission/i.test(String(err?.message))) throw err;
+        S.hostOk = false;
+        S.showHostLogin = true;
+        throw new UserError("Le mot de passe de l'hôte a changé. Entrez-le de nouveau.");
+      }
       openRoom(code);
     }),
   kick: (id) => run(() => remove(roomRef(`players/${id}`))),
@@ -403,6 +485,18 @@ const ACTIONS = {
 };
 
 const FORMS = {
+  hostlogin: (f) =>
+    run(async () => {
+      const pw = f.hostPw.value;
+      try {
+        await set(ref(db, `hosts/${S.uid}`), pw);
+      } catch (err) {
+        if (/permission/i.test(String(err?.message))) throw new UserError("Mot de passe incorrect.");
+        throw err;
+      }
+      S.hostOk = true;
+      S.showHostLogin = false;
+    }),
   join: (f) => {
     const code = f.joinCode.value.trim().toUpperCase();
     if (code.length === 4) openRoom(code);
@@ -411,7 +505,7 @@ const FORMS = {
     run(async () => {
       const name = f.regName.value.trim().slice(0, 20);
       const age = Math.round(Number(f.regAge.value));
-      if (!name || !(age >= 1 && age <= 120)) throw new Error("Entrez un nom et un âge valide.");
+      if (!name || !(age >= 1 && age <= 120)) throw new UserError("Entrez un nom et un âge valides.");
       await set(roomRef(`players/${S.uid}`), { name, age, score: 0, joinedAt: serverTimestamp() });
     }),
 };
@@ -429,6 +523,63 @@ document.addEventListener("submit", (e) => {
 document.addEventListener("change", (e) => {
   if (e.target.dataset.change === "rounds") run(() => update(roomRef(), { rounds: Number(e.target.value) }));
 });
+
+// ---------- Sons (discrets, synthétisés : aucun fichier à charger) ----------
+
+const Sound = {
+  ctx: null,
+  unlock() {
+    // Les navigateurs exigent un geste de l'utilisateur avant de jouer un son.
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx?.state === "suspended") this.ctx.resume();
+  },
+  note(freq, start, dur, { type = "sine", vol = 0.07 } = {}) {
+    const c = this.ctx;
+    const t = c.currentTime + start;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  },
+  play(name) {
+    if (S.muted || !this.ctx || this.ctx.state !== "running") return;
+    const seq = {
+      draw: [[1319, 0, 0.12], [1760, 0.07, 0.18]],
+      up: [[523, 0, 0.15], [659, 0.09, 0.15], [784, 0.18, 0.3]],
+      down: [[392, 0, 0.2, "triangle"], [311, 0.16, 0.4, "triangle"]],
+      turn: [[880, 0, 0.5], [1320, 0, 0.5, "sine", 0.03]],
+      end: [[523, 0, 0.15], [659, 0.12, 0.15], [784, 0.24, 0.15], [1047, 0.36, 0.6]],
+    }[name];
+    for (const [f, t, d, type, vol] of seq || []) this.note(f, t, d, { type, vol });
+  },
+};
+["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, () => Sound.unlock(), { capture: true }));
+
+function soundsFor(prev, room) {
+  if (!prev || !room) return; // pas de son au chargement de la page
+  if (prev.status !== "done" && room.status === "done") return Sound.play("end");
+  if (room.status !== "playing") return;
+  const cur = room.current;
+  const pcur = prev.current;
+  if (cur?.phase === "result" && !(pcur?.phase === "result" && pcur.cardId === cur.cardId)) {
+    const vals = Object.values(cur.deltas || {});
+    const mine = cur.deltas?.[room.turn.uid];
+    const good = mine !== undefined ? mine > 0 : vals.some((d) => d > 0);
+    return Sound.play(cur.redraw ? "draw" : good ? "up" : "down");
+  }
+  if (cur && cur.cardId !== pcur?.cardId) return Sound.play("draw");
+  const newTurn = prev.turn?.index !== room.turn?.index || prev.overtime !== room.overtime || prev.status !== "playing";
+  if (newTurn && room.turn?.uid === S.uid && !S.tv) Sound.play("turn");
+}
 
 // ---------- Confettis ----------
 
@@ -467,6 +618,12 @@ setInterval(() => S.room?.status === "playing" && render(), 1000);
 onAuthStateChanged(auth, (user) => {
   if (!user) return;
   S.uid = user.uid;
+  get(ref(db, `hosts/${user.uid}`))
+    .then((snap) => {
+      S.hostOk = snap.exists();
+      render();
+    })
+    .catch(() => {});
   if (S.code && !S.unsub) openRoom(S.code);
   else render();
 });
