@@ -1,16 +1,16 @@
 {
   "rules": {
-    "hostKey": { ".read": false, ".write": false },
+    "hostkey": { ".read": false, ".write": false },
     "hosts": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid && newData.val() === root.child('hostKey').val()"
+        ".write": "auth != null && auth.uid === $uid && newData.val() === root.child('hostkey').val()"
       }
     },
     "rooms": {
       "$code": {
         ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && newData.child('hostUid').val() === auth.uid && root.child('hostKey').exists() && root.child('hosts/' + auth.uid).val() === root.child('hostKey').val()) || data.child('hostUid').val() === auth.uid)",
+        ".write": "auth != null && (data.exists() ? data.child('hostUid').val() === auth.uid : newData.child('hostUid').val() === auth.uid && root.child('hosts/' + auth.uid).exists() && root.child('hosts/' + auth.uid).val() === root.child('hostkey').val())",
         "players": {
           "$uid": {
             ".write": "auth != null && $uid === auth.uid && root.child('rooms/' + $code + '/status').val() === 'lobby'",

@@ -46,7 +46,7 @@ Le site est statique : `index.html`, `css/style.css` et des modules ES dans `js/
 
 ### Modèle de données et sécurité
 
-À la racine : `hostKey` (mot de passe de l'hôte, illisible, modifiable seulement dans la console) et `hosts/{uid}` (mot de passe entré par un appareil ; il doit égaler `hostKey` pour créer une partie).
+À la racine : `hostkey` (mot de passe de l'hôte, illisible, modifiable seulement dans la console) et `hosts/{uid}` (mot de passe entré par un appareil ; il doit égaler `hostkey` pour créer une partie).
 
 `rooms/{CODE}` contient : `hostUid`, `status` (`lobby` | `playing` | `done`), `rounds`, `overtime` (numéro de prolongation, absent sinon), `players/{uid}` (`name`, `age`, `score`, `stats` : `gained`, `lost`, `targeted`, `given`), `order` (uids mélangés), `turn` (`index`, `uid`, `sub`, `activity`), `current` (`cardId`, `phase` `question` | `target` | `result`, `targets`, `resultText`, `deltas`, `emoji`, `redraw`, `choice`, `target`), `used`, `log`.
 
@@ -85,6 +85,8 @@ Le site est statique : `index.html`, `css/style.css` et des modules ES dans `js/
 - **Mot de passe d'hôte** : les invités qui ont le lien ne peuvent pas créer de partie.
 
 ## Avancement (plan de match)
+
+**Reprise de la prochaine session** : le 2026-12-09, les commentaires de l'utilisateur (`nouvelles idees.txt`) ont été intégrés, les règles ont été publiées et le mot de passe de l'hôte a été créé (clé `hostkey`, tout en minuscules). Il reste la répétition générale (étape 6). Recueillir les impressions de l'utilisateur sur la nouvelle version.
 
 1. ✅ Mise en place : dépôt, GitHub Pages et Firebase.
 2. ✅ Prototype : salle d'attente avec code QR, tours, 5 types de cartes, classement en direct, écran télé, podium et prix. Le 2026-12-06, il a été testé de bout en bout sur le site en ligne.

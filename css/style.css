@@ -13,6 +13,7 @@
 * { box-sizing: border-box; }
 
 html, body { margin: 0; }
+html { background: #0a3a2b; }
 
 body {
   min-height: 100vh;
@@ -178,7 +179,7 @@ button { font: inherit; cursor: pointer; }
 .players li.me { border-color: var(--or); }
 
 /* Partie */
-.topbar { display: flex; justify-content: space-between; color: #fff; opacity: .85; font-weight: 600; margin-bottom: 8px; }
+.topbar { display: flex; justify-content: space-between; color: #fff; opacity: .85; font-weight: 600; margin-bottom: 8px; padding-right: 48px; }
 .turn-banner {
   background: linear-gradient(180deg, #ff4b58, var(--rouge)); color: #fff; text-align: center;
   font-size: 1.3rem; padding: 12px; border-radius: 16px;

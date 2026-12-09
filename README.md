@@ -53,7 +53,7 @@ Toutes les cartes sont dans **`js/cards.js`**. Pour en ajouter une, copiez une c
 
 ### Changer le mot de passe de l'hôte
 
-Le mot de passe est rangé dans la base de données, à un endroit que personne ne peut lire. Pour le changer : **Console Firebase → Realtime Database → Données**, puis modifiez la valeur de `hostKey`. Chaque appareil de l'hôte devra ensuite entrer le nouveau mot de passe.
+Le mot de passe est rangé dans la base de données, à un endroit que personne ne peut lire. Pour le changer : **Console Firebase → Realtime Database → Données**, puis modifiez la valeur de `hostkey`. Chaque appareil de l'hôte devra ensuite entrer le nouveau mot de passe.
 
 ### Règles de sécurité Firebase
 
