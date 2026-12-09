@@ -86,7 +86,7 @@ Le site est statique : `index.html`, `css/style.css` et des modules ES dans `js/
 
 ## Avancement (plan de match)
 
-**Reprise de la prochaine session** : le 2026-12-09, les commentaires de l'utilisateur (`nouvelles idees.txt`) ont été intégrés, les règles ont été publiées et le mot de passe de l'hôte a été créé (clé `hostkey`, tout en minuscules). Il reste la répétition générale (étape 6). Recueillir les impressions de l'utilisateur sur la nouvelle version.
+**Reprise de la prochaine session** : le 2026-12-09, les commentaires de l'utilisateur (`nouvelles idees.txt`) ont été intégrés, les règles ont été publiées et le mot de passe de l'hôte a été créé (clé `hostkey`, tout en minuscules). Il reste la répétition générale (étape 6). Recueillir les impressions de l'utilisateur sur la nouvelle version. Ajouté le 2026-12-09 et mis en ligne : code QR de l'écran télé pour l'hôte (`tvPanel()`), fichier `Instructions écran télé.txt` à partager, section « Combien de joueurs ? » du README (pas de maximum ; environ 100 connexions avec Firebase Spark ; testé jusqu'à 20 ; 2 ou 3 rondes conseillées pour 20 joueurs).
 
 1. ✅ Mise en place : dépôt, GitHub Pages et Firebase.
 2. ✅ Prototype : salle d'attente avec code QR, tours, 5 types de cartes, classement en direct, écran télé, podium et prix. Le 2026-12-06, il a été testé de bout en bout sur le site en ligne.

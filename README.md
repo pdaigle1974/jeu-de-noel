@@ -32,6 +32,20 @@ Une fois la partie lancée, on ne peut plus ajouter de joueurs. Vous pouvez reti
 
 L'hôte a un bouton **📺 Afficher l'écran télé sur un autre appareil**, dans la salle d'attente et pendant la partie. Il affiche un deuxième code QR : scannez-le avec l'ordi, la tablette ou le téléphone branché à la télé. On peut aussi taper l'adresse `https://pdaigle1974.github.io/jeu-de-noel/?partie=CODE&ecran=1` (remplacer `CODE` par le code de la partie). L'écran télé affiche le code QR d'invitation, puis la carte en cours et le classement en grand. Il sert seulement à regarder, et on peut l'ouvrir même si la partie est commencée. Pour entendre les sons sur la télé, cliquez une fois n'importe où sur cet écran. Le fichier `Instructions écran télé.txt` résume la marche à suivre, à partager avec la personne qui s'occupe de la télé.
 
+### Combien de joueurs ?
+
+Le jeu n'impose pas de maximum. Le forfait gratuit de Firebase accepte environ 100 appareils connectés en même temps (écran télé et téléphone de l'hôte compris). Le jeu a été testé jusqu'à 20 joueurs. Le paquet de 91 cartes est remélangé quand il est épuisé.
+
+La vraie limite, c'est l'attente entre deux tours, qui s'allonge avec le nombre de joueurs. À environ 30 secondes par tour :
+
+| Joueurs | Rondes | Durée approx. | Attente entre deux tours |
+|---|---|---|---|
+| 6 | 5 | 15 min | 3 min |
+| 20 | 2 | 20 min | 10 min |
+| 20 | 3 | 30 min | 10 min |
+
+Pour une vingtaine de personnes, choisissez 2 ou 3 rondes et utilisez l'écran télé pour que tout le monde suive les cartes des autres.
+
 ## Les types de cartes
 
 | Type | Ce qui se passe |
